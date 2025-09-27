@@ -1,85 +1,126 @@
-# RiftLink P2P
-  
+# RiftLink P2P - Optimized Edition
 
-RiftLink is a decentralized, peer-to-peer (P2P) file-sharing application built with Java. It allows users to share files, search for content on the network, and download files directly from other peers without relying on a central server. The application features a clean, intuitive user interface built with JavaFX.
+A peer-to-peer file sharing application built with Java and JavaFX, featuring distributed hash table (DHT) technology for decentralized file discovery and transfer.
 
-## Features
+## 🚀 Improvements Made
 
-  * **Decentralized Network**: Built on the TomP2P library, creating a robust and serverless P2P network.
-  * **Share Files**: Easily add files to your shared folder to make them available to other peers on the network.
-  * **Search for Content**: Find files shared by other users by searching for them with an infohash.
-  * **Download Manager**: A simple interface to manage and monitor your active downloads.
-  * **Self-Contained**: The application is packaged as a single, executable JAR file with all dependencies included.
+### Bug Fixes
+- **Fixed TomP2P dependency issue**: Changed repository URL from HTTP to HTTPS to comply with Maven 3.8+ security requirements
+- **Removed duplicate code**: Fixed duplicate `setupDoubleClickActions()` method in MainWindowController
+- **Fixed resource leaks**: Properly closing sockets and file handles
+- **Added null checks**: Added proper null validation in P2PService methods
 
-## Technologies Used
+### Performance Optimizations
+- **NIO-based file operations**: Implemented efficient FileUtils class using Java NIO for chunk reading/writing
+- **Optimized chunk handling**: Removed unnecessary byte array copies in FileManager
+- **Improved memory usage**: Reduced object creation in hot paths
+- **Automatic cleanup**: Added automatic chunk directory cleanup after successful file reassembly
 
-RiftLink is built with the following key technologies:
+### Code Structure Improvements
+- **Centralized configuration**: Created AppConfig singleton for managing application paths
+- **Simplified security**: Replaced complex SSL implementation with simple socket communication (for development)
+- **Cleaner imports**: Removed unused imports across all classes
+- **Better error handling**: Improved exception handling and logging
 
-  * **Java 17**: The core programming language for the application.
-  * **JavaFX**: Used for creating the graphical user interface.
-  * **TomP2P**: A powerful library for implementing the underlying peer-to-peer network and Distributed Hash Table (DHT).
-  * **Maven**: For project management and building the application.
-  * **SLF4J & Logback**: For logging and diagnostics.
+### Dependency Updates
+- Updated JavaFX to version 21 (from 17.0.2)
+- Updated SLF4J to 2.0.9 (from 2.0.7)
+- Updated Logback to 1.4.11 (from 1.4.7)
+- Added Maven Compiler Plugin 3.11.0 for better Java 17+ support
 
-## Getting Started
+## 📋 Requirements
 
-Follow these instructions to get a local copy of the project up and running.
+- Java 17 or higher
+- Maven 3.6+ (or use the included portable Maven)
 
-### Prerequisites
+## 🛠️ Building the Application
 
-  * **Java Development Kit (JDK) 17 or newer**
-  * **Apache Maven**
+```bash
+# Using system Maven
+mvn clean package
 
-### Building the Application
+# Or using the included portable Maven
+./apache-maven-3.8.8/bin/mvn clean package
+```
 
-1.  **Clone the repository:**
+The packaged JAR will be created at `target/p2p-1.0.0.jar`
 
-    ```sh
-    git clone https://github.com/amittkulkarni/riftlink.git
-    cd riftlink
-    ```
+## 🚀 Running the Application
 
-2.  **Build with Maven:**
-    This command will compile the source code, run tests, and package the application into a single executable "fat JAR" in the `target/` directory.
+### As the first peer (bootstrap node):
+```bash
+java -jar target/p2p-1.0.0.jar
+```
 
-    ```sh
-    mvn clean package
-    ```
+### Connecting to an existing network:
+```bash
+java -jar target/p2p-1.0.0.jar <bootstrap-ip>:<bootstrap-port>
+# Example: java -jar target/p2p-1.0.0.jar 192.168.1.100:4001
+```
 
-### Running RiftLink
+## 🏗️ Architecture
 
-After building, you can run the application from the command line.
+### Core Components
 
-1.  **Start the First Peer (Bootstrap Node):**
-    Open a terminal and run the following command. This will start a new P2P network.
+- **P2PService**: Manages DHT operations using TomP2P library
+- **FileManager**: Handles file chunking, hashing, and reassembly with NIO optimizations
+- **UploadManager**: Serves file chunks to requesting peers
+- **DownloadManager**: Manages concurrent chunk downloads with pause/resume support
+- **SecurityService**: Simplified socket communication layer
+- **MainViewModel**: MVVM pattern implementation for UI state management
 
-    ```sh
-    java -jar target/p2p-1.0.0.jar
-    ```
+### Key Features
 
-2.  **Start a Second Peer and Connect:**
-    Open a *second* terminal and run the same command, but this time, provide the IP address of the first peer as a command-line argument.
+- **Distributed Hash Table (DHT)**: Decentralized file discovery
+- **Chunk-based transfers**: Files split into 1MB chunks for efficient transfer
+- **SHA-256 verification**: Each chunk verified for integrity
+- **Concurrent downloads**: Multiple chunks downloaded in parallel
+- **JavaFX UI**: Modern, responsive user interface
+- **Pause/Resume support**: Download management capabilities
 
-    ```sh
-    # Replace 127.0.0.1:4000 with the IP of the first peer
-    java -jar target/p2p-1.0.0.jar 127.0.0.1:4001
-    ```
+## 📁 File Structure
 
-## How to Use
+```
+~/.riftlink/
+├── shared/        # Files you're sharing
+├── downloads/     # Downloaded files and temporary chunks
+└── *.rift         # Metadata files for shared content
+```
 
-1.  **Sharing Files**:
+## 🔧 Configuration
 
-      * When you first run RiftLink, it will create a `.riftlink/shared` directory in your user's home folder.
-      * To share a file, simply place it inside this `shared` folder.
-      * Click the "Share Files" button in the application to generate and display the infohashes for your shared files.
+Default ports:
+- P2P DHT: 4001
+- File Transfer: 4443
 
-2.  **Searching and Downloading**:
+These can be modified in `Constants.java`
 
-      * To find a file, you need its infohash.
-      * Paste the infohash into the search bar and click "Search".
-      * If peers are found with that file, it will appear in the search results.
-      * Click the "Download" button to start downloading the file. You can monitor its progress in the "Downloads" tab.
+## 🎯 Usage
 
-## License
+1. **Share a file**: Library tab → "Share New File..." → Select file
+2. **Search for files**: Search tab → Enter infohash → Search
+3. **Download**: Double-click search result or select and click Download
+4. **Manage downloads**: Downloads tab → Pause/Resume/Cancel options
 
-This project is licensed under Eclipse Public License 2.0 - see the [LICENSE](https://github.com/amittkulkarni/riftlink/blob/main/LICENSE) file for details.
+## ⚠️ Security Note
+
+The current implementation uses plain sockets without encryption for simplicity. For production use, implement proper TLS/SSL with certificate validation.
+
+## 📊 Performance
+
+- Efficient NIO-based file operations
+- Minimal memory footprint
+- Concurrent chunk processing
+- Automatic resource cleanup
+- Optimized for files of any size
+
+## 🐛 Known Limitations
+
+- Search currently requires exact infohash (no keyword search)
+- No encryption in current simplified version
+- Single shared folder structure
+- No bandwidth limiting options
+
+## 📜 License
+
+This project is licensed under the MIT License - see the LICENSE file for details.

@@ -1,5 +1,6 @@
 package com.riftlink.p2p;
 
+import com.riftlink.p2p.config.AppConfig;
 import com.riftlink.p2p.service.*;
 import com.riftlink.p2p.ui.viewmodel.MainViewModel;
 import com.riftlink.p2p.ui.viewmodel.MainWindowController;
@@ -13,8 +14,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.InetAddress;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 import java.util.Objects;
 
@@ -38,18 +37,15 @@ public class RiftLinkApp extends Application {
     public void start(Stage primaryStage) throws Exception {
         logger.info("Starting RiftLink P2P Application...");
 
-        // --- 1. Initialize Configuration and Directories ---
-        Path userHome = Paths.get(System.getProperty("user.home"));
-        Path appDir = userHome.resolve(".riftlink");
-        Path sharedDir = appDir.resolve("shared");
-        Path downloadsDir = appDir.resolve("downloads");
+        // --- 1. Initialize Configuration ---
+        AppConfig config = AppConfig.getInstance();
 
         // --- 2. Initialize Backend Services ---
         SecurityService securityService = new SecurityService();
-        FileManager fileManager = new FileManager(sharedDir, downloadsDir);
+        FileManager fileManager = new FileManager(config.getSharedDir(), config.getDownloadsDir());
         p2pService = new P2PService(Constants.P2P_PORT);
-        uploadManager = new UploadManager(securityService, fileManager, sharedDir);
-        downloadManager = new DownloadManager(p2pService, securityService, fileManager, downloadsDir);
+        uploadManager = new UploadManager(securityService, fileManager, config.getSharedDir());
+        downloadManager = new DownloadManager(p2pService, securityService, fileManager, config.getDownloadsDir());
 
         // --- 3. Start Networking Services ---
         handleBootstrapping();

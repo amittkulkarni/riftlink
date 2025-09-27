@@ -3,6 +3,7 @@ package com.riftlink.p2p.service;
 import com.google.gson.Gson;
 import com.riftlink.p2p.model.RiftFile;
 import com.riftlink.p2p.util.Constants;
+import com.riftlink.p2p.util.FileUtils;
 import com.riftlink.p2p.util.Hashing;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,15 +68,14 @@ public class FileManager {
                 int bytesToRead = (int) Math.min(buffer.length, bytesRemaining);
                 raf.readFully(buffer, 0, bytesToRead);
                 
-                byte[] chunkData;
                 if (bytesToRead < buffer.length) {
-                    chunkData = new byte[bytesToRead];
+                    byte[] chunkData = new byte[bytesToRead];
                     System.arraycopy(buffer, 0, chunkData, 0, bytesToRead);
+                    chunkHashes.add(Hashing.sha256(chunkData));
                 } else {
-                    chunkData = buffer;
+                    chunkHashes.add(Hashing.sha256(buffer));
                 }
                 
-                chunkHashes.add(Hashing.sha256(chunkData));
                 bytesRemaining -= bytesToRead;
             }
         }
@@ -107,17 +107,11 @@ public class FileManager {
             throw new IOException("Original file not found in shared directory: " + riftFile.filename());
         }
 
-        try (RandomAccessFile raf = new RandomAccessFile(filePath.toFile(), "r")) {
-            long startPosition = (long) chunkIndex * Constants.CHUNK_SIZE_BYTES;
-            raf.seek(startPosition);
-
-            long fileSize = raf.length();
-            int bytesToRead = (int) Math.min(Constants.CHUNK_SIZE_BYTES, fileSize - startPosition);
-            
-            byte[] chunkData = new byte[bytesToRead];
-            raf.readFully(chunkData);
-            return chunkData;
-        }
+        long startPosition = (long) chunkIndex * Constants.CHUNK_SIZE_BYTES;
+        long fileSize = Files.size(filePath);
+        int bytesToRead = (int) Math.min(Constants.CHUNK_SIZE_BYTES, fileSize - startPosition);
+        
+        return FileUtils.readChunk(filePath, startPosition, bytesToRead);
     }
 
     /**
@@ -131,20 +125,35 @@ public class FileManager {
         Path finalFile = downloadsDirectory.resolve(riftFile.filename());
         logger.info("Reassembling file: {}", finalFile);
 
-        try (FileOutputStream fos = new FileOutputStream(finalFile.toFile())) {
-            for (int i = 0; i < riftFile.getNumberOfChunks(); i++) {
-                Path chunkPath = chunkDir.resolve("chunk_" + i);
-                if (!Files.exists(chunkPath)) {
-                    throw new IOException("Missing chunk " + i + " for file " + riftFile.filename());
-                }
-                byte[] chunkData = Files.readAllBytes(chunkPath);
-                fos.write(chunkData);
+        // Create file with final size first
+        Files.deleteIfExists(finalFile);
+        
+        for (int i = 0; i < riftFile.getNumberOfChunks(); i++) {
+            Path chunkPath = chunkDir.resolve("chunk_" + i);
+            if (!Files.exists(chunkPath)) {
+                throw new IOException("Missing chunk " + i + " for file " + riftFile.filename());
             }
+            byte[] chunkData = Files.readAllBytes(chunkPath);
+            long position = (long) i * Constants.CHUNK_SIZE_BYTES;
+            FileUtils.writeChunk(finalFile, chunkData, position);
         }
+        
         logger.info("File reassembled successfully: {}", finalFile);
-
-        // Optional: Clean up chunk directory after reassembly
-        // ...
+        
+        // Clean up chunk directory after successful reassembly
+        try {
+            Files.walk(chunkDir)
+                .sorted((a, b) -> b.compareTo(a))
+                .forEach(path -> {
+                    try {
+                        Files.deleteIfExists(path);
+                    } catch (IOException e) {
+                        logger.warn("Could not delete chunk file: {}", path);
+                    }
+                });
+        } catch (IOException e) {
+            logger.warn("Could not clean up chunk directory: {}", chunkDir);
+        }
     }
 
     /**

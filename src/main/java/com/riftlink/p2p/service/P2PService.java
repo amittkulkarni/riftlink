@@ -68,16 +68,18 @@ public class P2PService {
     }
 
     public CompletableFuture<Void> announceFile(String infohash) {
+        if (peer == null) {
+            return CompletableFuture.failedFuture(new IllegalStateException("P2P service not started"));
+        }
+        
         CompletableFuture<Void> future = new CompletableFuture<>();
         Number160 contentKey = Number160.createHash(infohash);
-        logger.info("Announcing content for infohash: {} (key: {})", infohash, contentKey);
+        logger.info("Announcing content for infohash: {}", infohash);
 
         try {
-            // Data object can throw IOException, so it needs to be handled.
-
             PeerAddress uploadPeerAddress = peer.peerAddress()
-            .changeAddress(peer.peerAddress().inetAddress())
-            .changePorts(Constants.UPLOAD_PORT, Constants.UPLOAD_PORT);
+                .changeAddress(peer.peerAddress().inetAddress())
+                .changePorts(Constants.UPLOAD_PORT, Constants.UPLOAD_PORT);
 
             Data data = new Data(uploadPeerAddress);
 
@@ -111,9 +113,13 @@ public class P2PService {
      * @return A CompletableFuture that completes when the operation is finished.
      */
     public CompletableFuture<Void> stopAnnouncing(String infohash) {
+        if (peer == null) {
+            return CompletableFuture.failedFuture(new IllegalStateException("P2P service not started"));
+        }
+        
         CompletableFuture<Void> future = new CompletableFuture<>();
         Number160 contentKey = Number160.createHash(infohash);
-        logger.info("Stopping announcement for infohash: {} (key: {})", infohash, contentKey);
+        logger.info("Stopping announcement for infohash: {}", infohash);
 
         peer.remove(contentKey).all().start().addListener(new BaseFutureListener<FutureRemove>() {
             @Override
@@ -136,13 +142,15 @@ public class P2PService {
     }
 
     public CompletableFuture<Collection<PeerAddress>> findPeers(String infohash) {
+        if (peer == null) {
+            return CompletableFuture.failedFuture(new IllegalStateException("P2P service not started"));
+        }
+        
         CompletableFuture<Collection<PeerAddress>> future = new CompletableFuture<>();
         Number160 contentKey = Number160.createHash(infohash);
-        logger.info("Searching for peers with infohash: {} (key: {})", infohash, contentKey);
+        logger.info("Searching for peers with infohash: {}", infohash);
 
         FutureGet futureGet = peer.get(contentKey).all().start();
-
-        // Corrected listener syntax
         futureGet.addListener(new BaseFutureListener<FutureGet>() {
             @Override
             public void operationComplete(FutureGet f) {

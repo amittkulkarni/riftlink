@@ -55,34 +55,14 @@ public class MainWindowController {
      */
     @FXML
     public void initialize() {
-
         setupProgressColumn();
         setupSelectionListeners();
         setupDoubleClickActions();
-
-        // Set up double-click action on search results to start a download
-        searchResultsTable.setRowFactory(tv -> {
-            TableRow<SearchResult> row = new TableRow<>();
-            row.setOnMouseClicked(event -> {
-                if (event.getClickCount() == 2 && (!row.isEmpty())) {
-                    SearchResult rowData = row.getItem();
-                    viewModel.startDownload(rowData);
-                }
-            });
-            return row;
-        });
     }
 
     private void setupProgressColumn() {
-        // If you have a direct reference to the column from FXML
         if (progressColumn != null) {
             progressColumn.setCellFactory(ProgressBarTableCell.<DownloadItem>forTableColumn());
-        } else {
-            // Alternative: Find the progress column by index (it's the 2nd column, index 1)
-            @SuppressWarnings("unchecked")
-            TableColumn<DownloadItem, Double> progCol = 
-                (TableColumn<DownloadItem, Double>) downloadsTable.getColumns().get(1);
-            progCol.setCellFactory(ProgressBarTableCell.<DownloadItem>forTableColumn());
         }
     }
 
