@@ -8,7 +8,7 @@ import net.tomp2p.peers.PeerAddress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.net.ssl.SSLSocket;
+import java.net.Socket;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -165,7 +165,7 @@ public class DownloadManager {
     private CompletableFuture<Void> downloadChunk(List<PeerAddress> peers, String infohash, RiftFile riftFile, int chunkIndex, Path chunkDir) {
         return CompletableFuture.runAsync(() -> {
             for (PeerAddress peer : peers) {
-                try (SSLSocket socket = securityService.createSocket(peer.inetAddress().getHostAddress(), Constants.UPLOAD_PORT);
+                try (Socket socket = securityService.createSocket(peer.inetAddress().getHostAddress(), Constants.UPLOAD_PORT);
                      PrintWriter writer = new PrintWriter(socket.getOutputStream(), true);
                      InputStream inputStream = socket.getInputStream()) {
                     

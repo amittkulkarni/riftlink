@@ -17,7 +17,7 @@ import net.tomp2p.peers.PeerAddress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.net.ssl.SSLSocket;
+import java.net.Socket;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -189,12 +189,12 @@ public class MainViewModel {
 
     private CompletableFuture<RiftFile> fetchRiftFileFromPeer(String infohash, PeerAddress peer) {
     return CompletableFuture.supplyAsync(() -> {
-        SSLSocket socket = null;
+        Socket socket = null;
         try {
             String host = peer.inetAddress().getHostAddress();
             int uploadPort = Constants.UPLOAD_PORT;
             
-            // Create SSL socket
+            // Create socket
             socket = securityService.createSocket(host, uploadPort);
             
             // Use try-with-resources for streams only
@@ -224,7 +224,7 @@ public class MainViewModel {
                 try {
                     socket.close();
                 } catch (IOException e) {
-                    logger.error("Error closing SSLSocket", e);
+                    logger.error("Error closing socket", e);
                 }
             }
         }

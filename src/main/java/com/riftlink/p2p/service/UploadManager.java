@@ -6,8 +6,8 @@ import com.riftlink.p2p.util.Constants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.net.ssl.SSLServerSocket;
-import javax.net.ssl.SSLSocket;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,7 +26,7 @@ public class UploadManager {
     private final FileManager fileManager;
     private final Path sharedDirectory;
     private volatile boolean running = true;
-    private SSLServerSocket serverSocket;
+    private ServerSocket serverSocket;
 
     public UploadManager(SecurityService securityService, FileManager fileManager, Path sharedDirectory) {
         this.securityService = securityService;
@@ -40,7 +40,7 @@ public class UploadManager {
                 serverSocket = securityService.createServerSocket(port);
                 logger.info("UploadManager started, listening on port: {}", port);
                 while (running) {
-                    SSLSocket clientSocket = (SSLSocket) serverSocket.accept();
+                    Socket clientSocket = serverSocket.accept();
                     logger.debug("Accepted connection from {}", clientSocket.getRemoteSocketAddress());
                     threadPool.submit(() -> handleClientRequest(clientSocket));
                 }
@@ -50,7 +50,7 @@ public class UploadManager {
         });
     }
 
-    private void handleClientRequest(SSLSocket socket) {
+    private void handleClientRequest(Socket socket) {
         try (
             BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream()));
             OutputStream outputStream = socket.getOutputStream()
