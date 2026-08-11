@@ -19,13 +19,16 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.springframework.stereotype.Service;
+import jakarta.annotation.PreDestroy;
+
+@Service
 public class DownloadManager {
     private static final Logger logger = LoggerFactory.getLogger(DownloadManager.class);
     private final ExecutorService downloadExecutor = Executors.newFixedThreadPool(10);
     private final P2PService p2pService;
     private final SecurityService securityService;
     private final FileManager fileManager;
-    private final Path downloadsDirectory;
 
     private final ConcurrentMap<String, DownloadTask> activeDownloads = new ConcurrentHashMap<>();
 
@@ -62,11 +65,10 @@ public class DownloadManager {
         }
     }
 
-    public DownloadManager(P2PService p2pService, SecurityService securityService, FileManager fileManager, Path downloadsDirectory) {
+    public DownloadManager(P2PService p2pService, SecurityService securityService, FileManager fileManager) {
         this.p2pService = p2pService;
         this.securityService = securityService;
         this.fileManager = fileManager;
-        this.downloadsDirectory = downloadsDirectory;
     }
 
     public void startDownload(RiftFile riftFile, String infohash, DownloadItem downloadItem) {
@@ -84,7 +86,7 @@ public class DownloadManager {
                 if (peers.isEmpty()) throw new RuntimeException("No peers found");
                 List<PeerAddress> peerList = new ArrayList<>(peers);
 
-                Path chunkDir = downloadsDirectory.resolve(infohash);
+                Path chunkDir = fileManager.getSharedDirectory().getParent().resolve("downloads").resolve(infohash);
                 Files.createDirectories(chunkDir);
 
                 downloadItem.setStatus("Downloading...");
@@ -172,7 +174,13 @@ public class DownloadManager {
                     writer.println(infohash);
                     writer.println(chunkIndex);
 
-                    byte[] chunkData = inputStream.readAllBytes();
+                    long expectedLength = (chunkIndex == riftFile.getNumberOfChunks() - 1) 
+                            ? riftFile.totalSize() - (long) chunkIndex * Constants.CHUNK_SIZE_BYTES 
+                            : Constants.CHUNK_SIZE_BYTES;
+
+                    byte[] chunkData = new byte[(int) expectedLength];
+                    DataInputStream dis = new DataInputStream(inputStream);
+                    dis.readFully(chunkData);
                     
                     String expectedHash = riftFile.chunkHashes().get(chunkIndex);
                     String actualHash = Hashing.sha256(chunkData);
@@ -192,6 +200,7 @@ public class DownloadManager {
         }, downloadExecutor);
     }
     
+    @PreDestroy
     public void shutdown() {
         downloadExecutor.shutdownNow();
     }

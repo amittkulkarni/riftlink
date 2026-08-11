@@ -17,53 +17,57 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import net.rgielen.fxweaver.core.FxWeaver;
+import javafx.application.Platform;
+import javafx.scene.Parent;
 
 /**
  * The main entry point for the RiftLink P2P application.
  * Initializes services, loads the UI, and manages the application lifecycle.
  */
+@SpringBootApplication
 public class RiftLinkApp extends Application {
     private static final Logger logger = LoggerFactory.getLogger(RiftLinkApp.class);
 
-    // Backend Services
-    private P2PService p2pService;
-    private UploadManager uploadManager;
-    private DownloadManager downloadManager;
+    private ConfigurableApplicationContext applicationContext;
 
     public static void main(String[] args) {
-        launch(args);
+        launch(RiftLinkApp.class, args);
+    }
+
+    @Override
+    public void init() {
+        String[] args = getParameters().getRaw().toArray(new String[0]);
+        this.applicationContext = new SpringApplicationBuilder()
+                .sources(RiftLinkApp.class)
+                .run(args);
     }
 
     @Override
     public void start(Stage primaryStage) throws Exception {
         logger.info("Starting RiftLink P2P Application...");
 
-        // --- 1. Initialize Configuration and Directories ---
-        Path userHome = Paths.get(System.getProperty("user.home"));
-        Path appDir = userHome.resolve(".riftlink");
-        Path sharedDir = appDir.resolve("shared");
-        Path downloadsDir = appDir.resolve("downloads");
+        FxWeaver fxWeaver = applicationContext.getBean(FxWeaver.class);
+        Parent root = fxWeaver.loadView(MainWindowController.class);
+        Scene scene = new Scene(root);
 
-        // --- 2. Initialize Backend Services ---
-        SecurityService securityService = new SecurityService();
-        FileManager fileManager = new FileManager(sharedDir, downloadsDir);
-        p2pService = new P2PService(Constants.P2P_PORT);
-        uploadManager = new UploadManager(securityService, fileManager, sharedDir);
-        downloadManager = new DownloadManager(p2pService, securityService, fileManager, downloadsDir);
+        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/styles.css")).toExternalForm());
 
-        // --- 3. Start Networking Services ---
-        handleBootstrapping();
-        uploadManager.start(Constants.UPLOAD_PORT);
+        primaryStage.setTitle("RiftLink P2P");
+        primaryStage.setScene(scene);
+        primaryStage.show();
 
-        // --- 4. Initialize ViewModel and UI ---
-        MainViewModel viewModel = new MainViewModel(p2pService, fileManager, downloadManager, securityService);
-        loadUI(primaryStage, viewModel);
+        P2PService p2pService = applicationContext.getBean(P2PService.class);
+        handleBootstrapping(p2pService);
     }
 
     /**
      * Handles the peer bootstrapping logic based on command-line arguments.
      */
-    private void handleBootstrapping() {
+    private void handleBootstrapping(P2PService p2pService) {
         Parameters params = getParameters();
         List<String> args = params.getRaw();
         InetAddress bootstrapAddress = null;
@@ -84,39 +88,11 @@ public class RiftLinkApp extends Application {
         p2pService.start(bootstrapAddress, bootstrapPort);
     }
     
-    /**
-     * Loads the FXML, initializes the controller, and shows the main application window.
-     */
-    private void loadUI(Stage primaryStage, MainViewModel viewModel) throws IOException {
-        FXMLLoader loader = new FXMLLoader(getClass().getResource("ui/view/MainWindow.fxml"));
-        Scene scene = new Scene(loader.load());
-
-        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/styles.css")).toExternalForm());
-
-        MainWindowController controller = loader.getController();
-        controller.initViewModel(viewModel);
-
-        primaryStage.setTitle("RiftLink P2P");
-        primaryStage.setScene(scene);
-        primaryStage.show();
-    }
-    
-    /**
-     * This method is called when the application should stop, and is the
-     * ideal place to gracefully shut down services.
-     */
     @Override
     public void stop() {
         logger.info("Shutting down RiftLink P2P Application...");
-        if (p2pService != null) {
-            p2pService.shutdown();
-        }
-        if (uploadManager != null) {
-            uploadManager.stop();
-        }
-        if (downloadManager != null) {
-            downloadManager.shutdown();
-        }
+        this.applicationContext.close();
+        Platform.exit();
         logger.info("Shutdown complete.");
     }
 }

@@ -15,23 +15,31 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import org.springframework.stereotype.Service;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+
 /**
  * Manages the server-side logic for uploads.
  * It listens for incoming peer connections and serves file chunks concurrently.
  */
+@Service
 public class UploadManager {
     private static final Logger logger = LoggerFactory.getLogger(UploadManager.class);
     private final ExecutorService threadPool = Executors.newCachedThreadPool();
     private final SecurityService securityService;
     private final FileManager fileManager;
-    private final Path sharedDirectory;
     private volatile boolean running = true;
     private SSLServerSocket serverSocket;
 
-    public UploadManager(SecurityService securityService, FileManager fileManager, Path sharedDirectory) {
+    public UploadManager(SecurityService securityService, FileManager fileManager) {
         this.securityService = securityService;
         this.fileManager = fileManager;
-        this.sharedDirectory = sharedDirectory;
+    }
+
+    @PostConstruct
+    public void init() {
+        start(Constants.UPLOAD_PORT);
     }
 
     public void start(int port) {
@@ -45,7 +53,11 @@ public class UploadManager {
                     threadPool.submit(() -> handleClientRequest(clientSocket));
                 }
             } catch (IOException e) {
-                if(running) logger.error("Error in UploadManager server socket", e);
+                if (running) {
+                    logger.error("Error in UploadManager server socket", e);
+                } else {
+                    logger.info("UploadManager server socket closed normally.");
+                }
             }
         });
     }
@@ -82,7 +94,7 @@ public class UploadManager {
 
     private void handleMetadataRequest(String infohash, OutputStream outputStream) throws IOException {
         logger.debug("Received metadata request for infohash {}", infohash);
-        Path riftFilePath = sharedDirectory.resolve(infohash + Constants.METADATA_EXTENSION);
+        Path riftFilePath = fileManager.getSharedDirectory().resolve(infohash + Constants.METADATA_EXTENSION);
         if (Files.exists(riftFilePath)) {
             String json = Files.readString(riftFilePath);
             PrintWriter writer = new PrintWriter(outputStream);
@@ -101,7 +113,7 @@ public class UploadManager {
         int chunkIndex = Integer.parseInt(chunkIndexStr);
         logger.debug("Received chunk request for infohash {} chunk {}", infohash, chunkIndex);
 
-        Path riftFilePath = sharedDirectory.resolve(infohash + Constants.METADATA_EXTENSION);
+        Path riftFilePath = fileManager.getSharedDirectory().resolve(infohash + Constants.METADATA_EXTENSION);
         if (!Files.exists(riftFilePath)) {
             logger.error("Requested .rift file not found for infohash: {}", infohash);
             return;
@@ -115,6 +127,7 @@ public class UploadManager {
         logger.debug("Sent chunk {} for infohash {}", chunkIndex, infohash);
     }
 
+    @PreDestroy
     public void stop() {
         running = false;
         try {

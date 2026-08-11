@@ -18,13 +18,20 @@ import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import java.util.Optional;
 
+import org.springframework.stereotype.Component;
+import net.rgielen.fxweaver.core.FxmlView;
+import org.springframework.beans.factory.annotation.Autowired;
+
 /**
  * The Controller for the main application window (MainWindow.fxml).
  * It handles user interactions and forwards them to the ViewModel.
  */
+@Component
+@FxmlView("/com/riftlink/p2p/ui/view/MainWindow.fxml")
 public class MainWindowController {
 
     // ViewModel
+    @Autowired
     private MainViewModel viewModel;
 
     // FXML Injected Fields
@@ -43,19 +50,12 @@ public class MainWindowController {
     @FXML private Button copyHashDownloadButton;
     @FXML private Label statusLabel;
 
-
-    // To be called by the main application to inject the ViewModel
-    public void initViewModel(MainViewModel viewModel) {
-        this.viewModel = viewModel;
-        bindViewModel();
-    }
-
     /**
      * The initialize method is called automatically by JavaFX after the FXML file has been loaded.
      */
     @FXML
     public void initialize() {
-
+        bindViewModel();
         setupProgressColumn();
         setupSelectionListeners();
         setupDoubleClickActions();

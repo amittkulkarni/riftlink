@@ -14,16 +14,20 @@ import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.springframework.stereotype.Service;
+
 /**
  * Manages all file system interactions: creating .rift files, reading/writing chunks,
  * and reassembling completed files.
  */
+@Service
 public class FileManager {
 
     private static final Logger logger = LoggerFactory.getLogger(FileManager.class);
@@ -32,12 +36,12 @@ public class FileManager {
 
     /**
      * Constructor for FileManager.
-     * @param sharedDirectory The directory where original shared files are located.
-     * @param downloadsDirectory The directory to save downloaded files and chunks.
      */
-    public FileManager(Path sharedDirectory, Path downloadsDirectory) {
-        this.sharedDirectory = sharedDirectory;
-        this.downloadsDirectory = downloadsDirectory;
+    public FileManager() {
+        Path userHome = Paths.get(System.getProperty("user.home"));
+        Path appDir = userHome.resolve(".riftlink");
+        this.sharedDirectory = appDir.resolve("shared");
+        this.downloadsDirectory = appDir.resolve("downloads");
 
         try {
             Files.createDirectories(sharedDirectory);

@@ -25,10 +25,14 @@ import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
+import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Autowired;
+
 /**
  * The ViewModel for the main application window.
  * It holds the UI state and orchestrates actions by calling backend services.
  */
+@Component
 public class MainViewModel {
     private static final Logger logger = LoggerFactory.getLogger(MainViewModel.class);
 
@@ -43,6 +47,7 @@ public class MainViewModel {
     private final ObservableList<String> libraryItems = FXCollections.observableArrayList();
     private final ObservableList<SearchResult> searchResults = FXCollections.observableArrayList();
 
+    @Autowired
     public MainViewModel(P2PService p2pService, FileManager fileManager, DownloadManager downloadManager, SecurityService securityService) {
         this.p2pService = p2pService;
         this.fileManager = fileManager;

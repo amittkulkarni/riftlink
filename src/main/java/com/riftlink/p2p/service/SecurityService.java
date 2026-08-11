@@ -11,11 +11,24 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.*;
 import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
+import java.math.BigInteger;
+import java.util.Date;
+import java.io.FileOutputStream;
 
+import org.springframework.stereotype.Service;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.cert.X509v3CertificateBuilder;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.ContentSigner;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 /**
  * Manages TLS/SSL context for secure peer-to-peer communication.
  * It creates a self-signed certificate and a keystore if they don't exist.
  */
+@Service
 public class SecurityService {
 
     private static final Logger logger = LoggerFactory.getLogger(SecurityService.class);
@@ -29,6 +42,7 @@ public class SecurityService {
      * Initializes the security service by loading or creating the SSL context.
      */
     public SecurityService() {
+        Security.addProvider(new BouncyCastleProvider());
         try {
             Files.createDirectories(KEYSTORE_PATH.getParent());
             KeyStore keyStore = loadKeyStore();
@@ -99,26 +113,26 @@ public class SecurityService {
             keyPairGenerator.initialize(2048);
             KeyPair keyPair = keyPairGenerator.generateKeyPair();
 
-            // Use an external library or a more robust method for production certs
-            // For this example, we create a simple self-signed certificate
-            // This part can be complex; a simple placeholder is used.
-            // A common way is to use BouncyCastle or Java's keytool command line.
-            // Here's a simplified programmatic approach:
-            Process process = new ProcessBuilder(
-                "keytool", "-genkeypair", "-alias", KEYSTORE_ALIAS,
-                "-keyalg", "RSA", "-keysize", "2048",
-                "-storetype", "JKS", "-keystore", KEYSTORE_PATH.toString(),
-                "-validity", "3650", "-storepass", KEYSTORE_PASSWORD,
-                "-keypass", KEYSTORE_PASSWORD,
-                "-dname", "CN=RiftLink P2P, OU=Development, O=RiftLink, L=Unknown, S=Unknown, C=Unknown"
-            ).inheritIO().start();
+            long now = System.currentTimeMillis();
+            Date startDate = new Date(now);
+            Date endDate = new Date(now + 3650L * 24 * 60 * 60 * 1000); // 10 years
 
-            int exitCode = process.waitFor();
-            if (exitCode != 0) {
-                throw new RuntimeException("keytool command failed with exit code " + exitCode);
+            X500Name dnName = new X500Name("CN=RiftLink P2P, OU=Development, O=RiftLink, L=Unknown, ST=Unknown, C=Unknown");
+            BigInteger certSerialNumber = new BigInteger(Long.toString(now));
+
+            X509v3CertificateBuilder certBuilder = new JcaX509v3CertificateBuilder(
+                    dnName, certSerialNumber, startDate, endDate, dnName, keyPair.getPublic());
+
+            ContentSigner contentSigner = new JcaContentSignerBuilder("SHA256WithRSAEncryption").build(keyPair.getPrivate());
+            X509Certificate certificate = new JcaX509CertificateConverter().setProvider("BC").getCertificate(certBuilder.build(contentSigner));
+
+            keyStore.setKeyEntry(KEYSTORE_ALIAS, keyPair.getPrivate(), KEYSTORE_PASSWORD.toCharArray(), new java.security.cert.Certificate[]{certificate});
+            
+            try (FileOutputStream fos = new FileOutputStream(KEYSTORE_PATH.toFile())) {
+                keyStore.store(fos, KEYSTORE_PASSWORD.toCharArray());
             }
-            logger.info("Successfully generated and stored new certificate.");
 
+            logger.info("Successfully generated and stored new certificate.");
         } catch (Exception e) {
             throw new RuntimeException("Could not generate and store self-signed certificate", e);
         }

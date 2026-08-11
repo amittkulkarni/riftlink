@@ -23,16 +23,18 @@ import java.security.SecureRandom;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.concurrent.CompletableFuture;
+import org.springframework.stereotype.Service;
+import jakarta.annotation.PreDestroy;
 import java.util.stream.Collectors;
 
+@Service
 public class P2PService {
     private static final Logger logger = LoggerFactory.getLogger(P2PService.class);
 
     private PeerDHT peer;
-    private final int port;
+    private final int port = Constants.P2P_PORT;
 
-    public P2PService(int port) {
-        this.port = port;
+    public P2PService() {
     }
 
     public CompletableFuture<Void> start(InetAddress bootstrapAddress, int bootstrapPort) {
@@ -187,6 +189,7 @@ public class P2PService {
         return future;
     }
 
+    @PreDestroy
     public void shutdown() {
         if (peer != null) {
             logger.info("Shutting down P2P service...");
